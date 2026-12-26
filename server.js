@@ -24,24 +24,38 @@ const RADAR_URL = (
 
 // Upstream failures used to be swallowed by bare `catch {}` blocks, which is how
 // a misconfigured RADAR_URL stayed invisible for days. Every catch below logs.
+// Only the origin and a fixed route label are logged: full upstream URLs can
+// carry query strings and credentials, and error text is free-form.
+function upstreamOrigin(rawUrl) {
+  try {
+    return new URL(rawUrl).origin;
+  } catch {
+    return "invalid-url";
+  }
+}
+
 function logUpstreamFailure({ label, url, method = "GET", err, status }) {
   const cause = err && err.cause;
-  const code = cause && (cause.code || cause.errno);
+  const code = (cause && (cause.code || cause.errno)) || (err && err.code);
   const parts = [
     `[upstream] ${label} failed`,
-    `url=${url}`,
+    `origin=${upstreamOrigin(url)}`,
     `method=${method}`,
   ];
   if (status !== undefined) parts.push(`status=${status}`);
   if (err) {
     parts.push(`error=${err.name || "Error"}`);
-    if (err.message) parts.push(`message=${JSON.stringify(err.message)}`);
     if (code) parts.push(`code=${code}`);
-    if (cause && cause.message && cause.message !== err.message) {
-      parts.push(`cause=${JSON.stringify(cause.message)}`);
-    }
   }
   console.error(parts.join(" "));
+}
+
+// A 5xx we forward is still an upstream failure worth seeing in the log.
+function logUpstreamStatus({ label, url, method = "GET", status }) {
+  if (status < 500) return;
+  console.error(
+    `[upstream] ${label} returned ${status} origin=${upstreamOrigin(url)} method=${method}`,
+  );
 }
 const UPSTREAM_CHECK_URL = resolveUpstreamCheckUrl(
   process.env.MIRAVA_CHECK_API_URL,
@@ -83,7 +97,6 @@ async function handleCheck(req, res) {
         url: UPSTREAM_CHECK_URL,
         method: "POST",
         status: upstreamRes.status,
-        err: new Error(`unexpected content-type ${JSON.stringify(contentType)}`),
       });
       return res.status(502).json({
         error: {
@@ -93,6 +106,12 @@ async function handleCheck(req, res) {
       });
     }
 
+    logUpstreamStatus({
+      label: "check",
+      url: UPSTREAM_CHECK_URL,
+      method: "POST",
+      status: upstreamRes.status,
+    });
     const data = await upstreamRes.json();
     return res.status(upstreamRes.status).json(data);
   } catch (err) {
@@ -126,6 +145,11 @@ app.get("/api/v1/availability", async (_req, res) => {
       signal: AbortSignal.timeout(10000),
     });
     const body = Buffer.from(await upstream.arrayBuffer());
+    logUpstreamStatus({
+      label: "availability",
+      url,
+      status: upstream.status,
+    });
     res.status(upstream.status);
     const type = upstream.headers.get("content-type");
     if (type) res.setHeader("Content-Type", type);
@@ -167,6 +191,12 @@ app.use("/api/radar", async (req, res) => {
       signal: AbortSignal.timeout(20000),
     });
     const body = Buffer.from(await upstream.arrayBuffer());
+    logUpstreamStatus({
+      label: "radar",
+      url,
+      method: req.method,
+      status: upstream.status,
+    });
     res.status(upstream.status);
     const type = upstream.headers.get("content-type");
     if (type) res.setHeader("Content-Type", type);
@@ -344,6 +374,12 @@ async function proxyMirrors(req, res) {
   try {
     const upstream = await fetch(url, init);
     const body = Buffer.from(await upstream.arrayBuffer());
+    logUpstreamStatus({
+      label: "admin-mirrors",
+      url,
+      method: req.method,
+      status: upstream.status,
+    });
     res.status(upstream.status);
     const type = upstream.headers.get("content-type");
     if (type) res.setHeader("Content-Type", type);
@@ -374,7 +410,9 @@ app.get("/", (_req, res) => {
 
 app.listen(PORT, HOST, () => {
   console.log(`Mirava server listening on http://${HOST}:${PORT}`);
-  console.log(`radar upstream: ${RADAR_URL}${process.env.RADAR_URL ? "" : " (default)"}`);
+  console.log(
+    `radar upstream: ${upstreamOrigin(RADAR_URL)}${process.env.RADAR_URL ? "" : " (default)"}`,
+  );
   if (!ADMIN_PASSWORD) {
     console.log("mirror manager disabled (MIRROR_ADMIN_PASSWORD is empty)");
   }
