@@ -88,7 +88,8 @@ app.get("/api/v1/availability", async (_req, res) => {
     if (type) res.setHeader("Content-Type", type);
     res.setHeader("Cache-Control", "no-store");
     res.send(body);
-  } catch {
+  } catch (err) {
+    console.error("[radar] /api/v1/availability proxy failed:", err?.message);
     res.status(502).json({
       error: {
         code: "radar_unavailable",
@@ -98,10 +99,13 @@ app.get("/api/v1/availability", async (_req, res) => {
   }
 });
 
-const RADAR_URL = (process.env.RADAR_URL || "http://127.0.0.1:8080").replace(
-  /\/$/,
-  "",
-);
+// Default to the public radar API. The previous default was
+// http://127.0.0.1:8080, which is a *container* port: from the host running
+// this Express process nothing listens there, so every radar request failed
+// and the site rendered empty status panels. See RUNBOOK.md failure mode #4.
+const RADAR_URL = (
+  process.env.RADAR_URL || "https://check.miravaorg.ir"
+).replace(/\/$/, "");
 
 app.use("/api/radar", async (req, res) => {
   const incoming = req.url || "/";
@@ -128,7 +132,8 @@ app.use("/api/radar", async (req, res) => {
       upstream.headers.get("cache-control") || "no-store",
     );
     res.send(body);
-  } catch {
+  } catch (err) {
+    console.error("[radar] /api/radar proxy failed:", err?.message);
     res.status(502).json({
       error: {
         code: "radar_unavailable",
