@@ -23,6 +23,24 @@ python -m http.server 8000
 
 Or just open `index.html` directly in your browser — no build step needed.
 
+### Running the Express server
+
+`index.html` alone cannot serve the radar panels: the live status data comes
+through the small proxy in `server.js`.
+
+```bash
+npm install
+RADAR_URL=https://check.miravaorg.ir node server.js   # http://localhost:3000
+```
+
+`RADAR_URL` is the base URL of the radar/mirror API. It defaults to
+`https://check.miravaorg.ir`. Only point it at `http://127.0.0.1:<port>` when the
+site runs beside `mirava-api` on the same host, and use the port that compose
+publishes (`${PORT:-8081}`), not the container port `8080`. See `.env.example`.
+
+If a radar route answers `502 radar_unavailable`, the server log now names the
+upstream URL and the underlying error; start there instead of guessing.
+
 ---
 
 ## 🤝 Contributing
