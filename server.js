@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import compression from "compression";
 import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -60,6 +61,60 @@ function logUpstreamStatus({ label, url, method = "GET", status }) {
 const UPSTREAM_CHECK_URL = resolveUpstreamCheckUrl(
   process.env.MIRAVA_CHECK_API_URL,
 );
+
+app.disable("x-powered-by");
+
+// Basic hardening headers on every response. CSP is deliberately not set
+// here yet: the pages use inline scripts/styles and external fonts, so a
+// safe policy needs its own tested rollout.
+app.use((_req, res, next) => {
+  res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  next();
+});
+
+// Compress text responses when the client accepts it (css/js/html were
+// served uncompressed, which matters on slow connections). The
+// `compression` package replaces the earlier hand-rolled res.write/end
+// interceptor: it forwards write/end callbacks and string encodings,
+// accepts Uint8Array bodies, guards headersSent, streams instead of
+// buffering whole bodies, and negotiates Accept-Encoding properly (so
+// `gzip;q=0` is refused, unlike the old includes("gzip") check).
+// Threshold keeps the old ~1 KB floor so tiny responses stay identity.
+app.use((_req, res, next) => {
+  // `compression` sets Content-Encoding at header time but leaves the
+  // (weak) ETag from `send`/express untouched, so the gzipped variant
+  // would share the identity variant's validator. Suffix the ETag at
+  // exactly that moment: wrapper runs before headers are sent, and
+  // compression only sets Content-Encoding when it really compresses.
+  const origSetHeader = res.setHeader.bind(res);
+  res.setHeader = (name, value) => {
+    if (
+      !res.headersSent &&
+      String(name).toLowerCase() === "content-encoding" &&
+      value &&
+      value !== "identity"
+    ) {
+      const etag = res.getHeader("ETag");
+      if (typeof etag === "string" && etag.startsWith("W/") && !etag.includes("-cmp")) {
+        origSetHeader("ETag", `W/${etag.slice(2, -1)}-cmp"`);
+      }
+    }
+    return origSetHeader(name, value);
+  };
+  next();
+});
+app.use(compression({ threshold: 1024 }));
+
+// The homepage is canonical at / ; /index.html used to serve a duplicate.
+app.get("/index.html", (_req, res) => res.redirect(301, "/"));
+
+// Browsers without the SVG icon link fall back here. No .ico asset is
+// checked in, so serve the existing logo instead of a 404.
+app.get("/favicon.ico", (_req, res) => {
+  res.sendFile(path.join(__dirname, "images", "logo.svg"));
+});
 
 app.use(express.json({ limit: "32kb" }));
 
@@ -401,8 +456,34 @@ app.post("/api/admin/mirrors", requireAdmin, proxyMirrors);
 app.put("/api/admin/mirrors/:id", requireAdmin, proxyMirrors);
 app.delete("/api/admin/mirrors/:id", requireAdmin, proxyMirrors);
 
+function staticCacheHeaders(res, filePath, req) {
+  const ext = path.extname(filePath).toLowerCase();
+  if (ext === ".css" || ext === ".js") {
+    // Versioned (?v=) assets get a long immutable cache. Unversioned ones
+    // must revalidate instead of taking a timed cache (the earlier
+    // max-age=604800): only index.html versions its assets, so a timed
+    // unversioned cache served new HTML with week-old JS/CSS after a
+    // deploy. must-revalidate is the simpler robust option here — no
+    // per-page asset versioning to keep in sync, and the send ETag makes
+    // the revalidation a cheap conditional request.
+    const versioned = new URL(req.url, "http://localhost").searchParams.has("v");
+    res.setHeader(
+      "Cache-Control",
+      versioned
+        ? "public, max-age=31536000, immutable"
+        : "public, max-age=0, must-revalidate",
+    );
+  } else if (ext === ".html") {
+    res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
+  }
+}
+
 app.use("/.well-known", express.static(path.join(__dirname, ".well-known")));
-app.use(express.static(__dirname));
+app.use(
+  express.static(__dirname, {
+    setHeaders: (res, filePath, stat) => staticCacheHeaders(res, filePath, res.req),
+  }),
+);
 
 app.get("/", (_req, res) => {
   res.sendFile(path.join(__dirname, "index.html"));
