@@ -16,6 +16,7 @@ upstream mirava-api. **Agents/developers: read [`AGENTS.md`](AGENTS.md) first**
 - 📡 **Real-time per-package status** — green/red per endpoint, refreshed every 15s
 - 📊 **24-hour uptime dashboard** — compare mirrors at a glance (`radar.html`)
 - 📋 One-click **copy mirror URL**
+- 📘 Handbook at [`/docs/`](docs-site/README.md) (Persian and English)
 - 💡 Community-driven — suggest, vote, and contribute
 
 ---
@@ -169,7 +170,7 @@ Commits end with the OpenBot co-author trailer — see `AGENTS.md`.
 
 ## 🛠 Tech Stack
 
-`Node.js` · `Express 4` · `HTML` · `CSS` · `Vanilla JS` · `mirror.json` · `localStorage` · `Fetch API`
+`Node.js` · `Express 4` · `HTML` · `CSS` · `Vanilla JS` · `Astro Starlight` · `mirror.json` · `localStorage` · `Fetch API`
 
 ---
 

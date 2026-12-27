@@ -9,20 +9,24 @@ The public Mirava site (`miravaorg.ir`): a mirror directory and connectivity
 dashboard for Linux distributions, package registries, and essential tools,
 with a radar view of mirror availability. It is mostly static HTML/CSS/vanilla
 JS served by a small Express server that also proxies the upstream
-mirava-api (the "check"/radar service).
+mirava-api (the "check"/radar service). The handbook at `/docs/` is a
+prebuilt Astro Starlight site: source in `docs-site/`, finished pages in
+`docs/`.
 
 ## Stack
 
 - **Server:** Node.js (ES modules, `"type": "module"`) + Express 4
-  (`server.js`, the only runtime dependency is `express`).
+  (`server.js`). Runtime dependencies are `express` and `compression`.
 - **Frontend:** static HTML pages + vanilla JS, no build step, no bundler.
   Translations and UI logic live in `script.js`; `style.css` is the single
   stylesheet.
+- **Docs:** Astro Starlight in `docs-site/` (Node 22+). `docs/` is the
+  committed build output that `server.js` serves at `/docs/`. Do not edit
+  `docs/` by hand.
 - **Data:** `mirror.json` in the repo root is the static fallback seed. At
   runtime `/mirror.json` is served from the mirrors API when reachable.
-- **Tests:** Node's built-in test runner (`node:test`) in
-  `lib/probe-utils.test.js`. There is no test script in `package.json` yet —
-  run `node --test lib/probe-utils.test.js` directly.
+- **Tests:** `npm test` runs `test/*.test.js`. Also run
+  `node --test lib/probe-utils.test.js` for the probe helpers.
 
 ## Run locally
 
@@ -62,12 +66,15 @@ hosting platform) before starting the server.
 ```bash
 npm run lint       # node --check on server.js script.js checker.js provider.js suggestion.js radar.js (syntax only; excludes api-config.js, mcp.js, lib/)
 npm run build      # node --check server.js
-node --test        # runs lib/*.test.js (probe-utils)
+npm test           # node --test test/*.test.js
+node --test lib/probe-utils.test.js
 ```
 
 `npm run lint` is a syntax check (`node --check`), not a linter. There is no
-formatter configured and no CI workflow in this repo (on `main`); run the
-commands above before opening a PR.
+formatter configured. The only GitHub workflow is `.github/workflows/docs.yml`,
+which rebuilds the Astro docs and does not push. Run the commands above
+before opening a PR. After editing `docs-site/`, run `npm ci && npm run build`
+in that folder and commit the updated `docs/` output.
 
 ## Page and API map
 
@@ -79,6 +86,7 @@ Pages (static, served from the repo root):
 | `radar.html` (+ `radar.js`) | Radar dashboard: summary/report + availability + recheck |
 | `provider.html` (+ `provider.js`) | Single mirror/provider detail view |
 | `about.html` | About page |
+| `docs/` | Prebuilt handbook (Persian at `/docs/`, English at `/docs/en/`) |
 | `manage.html` | Mirror manager, protected by the server session (`/api/admin/*`) |
 | `admin.html` | Suggestion console; its password gate is client-side only (see Gotchas) |
 
@@ -144,9 +152,12 @@ Server routes (`server.js`):
 - **Admin pages are public:** `admin.html` and `manage.html` are static
   files anyone can fetch. `manage.html`'s real protection is the server
   session on `/api/admin/*`; `admin.html`'s in-page password check is
-  client-side only and is **not** a security boundary. (PR #5 adds
-  `noindex` robots meta to both pages — that keeps them out of search
-  results but does not make them private.)
+  client-side only and is **not** a security boundary. Both pages carry
+  `noindex` robots meta, which keeps them out of search results but does
+  not make them private.
+- **Docs source is public:** `express.static` serves the repo root, so
+  `docs-site/` Markdown is reachable as well as the built `docs/` pages.
+  Never put secrets in either folder.
 - **`mirror.json` fallback is silent to clients:** when the mirrors API is
   down, `/mirror.json` serves the static seed file so the site keeps working,
   but data may be stale or lack IDs. The server log line is the signal.
