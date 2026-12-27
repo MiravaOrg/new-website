@@ -3,6 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta
+      name="description"
+      content="Sign in to manage the Mirava mirror directory: add, edit, and remove curated Iranian software mirrors."
+    />
     <title>Manage mirrors — Mirava</title>
     <link rel="icon" type="image/svg+xml" href="images/logo.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -35,7 +40,8 @@
       }
 
       .manage-login h1,
-      .manage-head h1 {
+      .manage-head h1,
+      .manage-head h2 {
         font-size: var(--text-2xl);
         letter-spacing: -0.02em;
         margin-bottom: var(--space-2);
@@ -174,14 +180,14 @@
     <div class="bg" aria-hidden="true"></div>
     <nav class="topbar" aria-label="Manage mirrors">
       <div class="topbar-inner">
-        <a class="brand-mark" href="index.html" aria-label="Mirava">
+        <a class="brand-mark" href="/" aria-label="Mirava">
           <span class="logo-badge">
             <img src="images/logo.svg" alt="" referrerpolicy="no-referrer" />
           </span>
           <span>Mirava</span>
         </a>
         <div class="site-nav">
-          <a href="index.html">Directory</a>
+          <a href="/">Directory</a>
           <a href="radar.html">Radar</a>
           <a href="manage.html" aria-current="page">Manage</a>
         </div>
@@ -206,7 +212,7 @@
         <div class="manage-head">
           <div>
             <span class="section-index">DIRECTORY</span>
-            <h1>Manage mirrors</h1>
+            <h2>Manage mirrors</h2>
           </div>
           <button id="logoutBtn" class="ghost" type="button">Sign out</button>
         </div>

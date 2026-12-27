@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { gzipSync } from "node:zlib";
 import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -60,6 +61,69 @@ function logUpstreamStatus({ label, url, method = "GET", status }) {
 const UPSTREAM_CHECK_URL = resolveUpstreamCheckUrl(
   process.env.MIRAVA_CHECK_API_URL,
 );
+
+app.disable("x-powered-by");
+
+// Basic hardening headers on every response. CSP is deliberately not set
+// here yet: the pages use inline scripts/styles and external fonts, so a
+// safe policy needs its own tested rollout.
+app.use((_req, res, next) => {
+  res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  next();
+});
+
+// Gzip text responses when the client accepts it. css/js/html were served
+// uncompressed, which matters on slow connections. Buffering whole bodies
+// is fine at this site's size (largest asset ~240 KB svg, not compressible
+// type) and upstream API JSON is already fully buffered above.
+const COMPRESSIBLE = /^(text\/|application\/(json|javascript|xml)[;+])/;
+app.use((req, res, next) => {
+  if (req.method === "HEAD" || req.headers.range || !(req.headers["accept-encoding"] || "").includes("gzip")) {
+    return next();
+  }
+  const chunks = [];
+  const origWrite = res.write.bind(res);
+  const origEnd = res.end.bind(res);
+  res.write = (chunk, ...rest) => {
+    if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    return true;
+  };
+  res.end = (chunk, ...rest) => {
+    if (chunk && typeof chunk !== "string" && !Buffer.isBuffer(chunk)) {
+      // encoding-only overload, e.g. res.end(callback)
+      if (typeof chunk === "function") rest.unshift(chunk);
+    } else if (chunk) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    }
+    const body = Buffer.concat(chunks);
+    const type = res.getHeader("Content-Type") || "";
+    if (
+      body.length >= 1024 &&
+      COMPRESSIBLE.test(String(type)) &&
+      !res.getHeader("Content-Encoding")
+    ) {
+      const gz = gzipSync(body);
+      res.setHeader("Content-Encoding", "gzip");
+      res.setHeader("Content-Length", gz.length);
+      res.setHeader("Vary", "Accept-Encoding");
+      return origEnd(gz, ...rest.filter((a) => typeof a !== "string"));
+    }
+    if (body.length) res.setHeader("Content-Length", body.length);
+    return origEnd(body.length ? body : undefined, ...rest);
+  };
+  next();
+});
+
+// The homepage is canonical at / ; /index.html used to serve a duplicate.
+app.get("/index.html", (_req, res) => res.redirect(301, "/"));
+
+// Browsers without the SVG icon link fall back here. No .ico asset is
+// checked in, so serve the existing logo instead of a 404.
+app.get("/favicon.ico", (_req, res) => {
+  res.sendFile(path.join(__dirname, "images", "logo.svg"));
+});
 
 app.use(express.json({ limit: "32kb" }));
 
@@ -401,8 +465,27 @@ app.post("/api/admin/mirrors", requireAdmin, proxyMirrors);
 app.put("/api/admin/mirrors/:id", requireAdmin, proxyMirrors);
 app.delete("/api/admin/mirrors/:id", requireAdmin, proxyMirrors);
 
+function staticCacheHeaders(res, filePath, req) {
+  const ext = path.extname(filePath).toLowerCase();
+  if (ext === ".css" || ext === ".js") {
+    // Versioned (?v=) assets get a long immutable cache; unversioned ones
+    // get a week, so a deploy is not pinned in browsers for a year.
+    const versioned = new URL(req.url, "http://localhost").searchParams.has("v");
+    res.setHeader(
+      "Cache-Control",
+      versioned ? "public, max-age=31536000, immutable" : "public, max-age=604800",
+    );
+  } else if (ext === ".html") {
+    res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
+  }
+}
+
 app.use("/.well-known", express.static(path.join(__dirname, ".well-known")));
-app.use(express.static(__dirname));
+app.use(
+  express.static(__dirname, {
+    setHeaders: (res, filePath, stat) => staticCacheHeaders(res, filePath, res.req),
+  }),
+);
 
 app.get("/", (_req, res) => {
   res.sendFile(path.join(__dirname, "index.html"));
