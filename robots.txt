@@ -1,6 +1,8 @@
+# admin.html/manage.html are kept out of the index by their noindex meta tag,
+# not by Disallow: a crawler obeying Disallow never fetches the page to see
+# the noindex, so an already-indexed URL would stick. Allow lets it fetch,
+# read noindex, and drop the URL.
 User-agent: *
 Allow: /
-Disallow: /admin.html
-Disallow: /manage.html
 
 Sitemap: https://miravaorg.ir/sitemap.xml
