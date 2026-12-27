@@ -60,7 +60,7 @@ hosting platform) before starting the server.
 ## Test and lint
 
 ```bash
-npm run lint       # node --check on server.js + all top-level JS (syntax only)
+npm run lint       # node --check on server.js script.js checker.js provider.js suggestion.js radar.js (syntax only; excludes api-config.js, mcp.js, lib/)
 npm run build      # node --check server.js
 node --test        # runs lib/*.test.js (probe-utils)
 ```
@@ -92,7 +92,7 @@ Server routes (`server.js`):
 | `GET /api/v1/availability` | Byte-for-byte proxy of `RADAR_URL/api/v1/availability`, `Cache-Control: no-store`; `502 radar_unavailable` / `504 radar_timeout` |
 | `/api/radar/*` (any method) | Catch-all proxy to `RADAR_URL<path>`; `/api/radar/recheck` is rewritten to `/api/recheck`. Forwards `X-Forwarded-For` |
 | `GET /mirror.json` | Proxies the mirrors API; on any failure logs and falls through to the static `mirror.json` file |
-| `GET /api/admin/session`, `POST /api/admin/login`, `POST /api/admin/logout` | Mirror-manager session: `mirava_admin` HttpOnly cookie, 12 h in-memory sessions, `503` when no password is configured |
+| `GET /api/admin/session`, `POST /api/admin/login`, `POST /api/admin/logout` | Mirror-manager session: `mirava_admin` HttpOnly cookie, 12 h in-memory sessions. `session`/`login` return `503` when no password is configured; `logout` always clears the cookie and returns `200` |
 | `GET\|POST /api/admin/mirrors`, `PUT\|DELETE /api/admin/mirrors/:id` | Session-required (`requireAdmin`) proxy to the mirrors API with `Authorization: Bearer <MIRROR_ADMIN_TOKEN>` on writes |
 | `/.well-known/*`, everything else | Static files from the repo root (see Gotchas) |
 

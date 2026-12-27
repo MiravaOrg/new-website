@@ -65,7 +65,7 @@ details in [`AGENTS.md`](AGENTS.md).
 ### Test & lint
 
 ```bash
-npm run lint     # syntax check (node --check) on server.js + top-level JS
+npm run lint     # syntax check (node --check) on server.js, script.js, checker.js, provider.js, suggestion.js, radar.js
 node --test      # unit tests in lib/probe-utils.test.js
 ```
 
