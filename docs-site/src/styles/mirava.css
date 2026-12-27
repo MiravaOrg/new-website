@@ -1,0 +1,62 @@
+/* Colours and fonts from miravaorg.ir's style.css */
+:root {
+  --sl-color-black: #060d18;
+  --sl-color-gray-6: #0b1422;
+  --sl-color-gray-5: #1a2740;
+  --sl-color-gray-4: #475569;
+  --sl-color-gray-3: #94a3b8;
+  --sl-color-gray-2: #cbd5e1;
+  --sl-color-gray-1: #f1f5f9;
+  --sl-color-white: #ffffff;
+  --sl-color-accent-low: #13244a;
+  --sl-color-accent: #2563eb;
+  --sl-color-accent-high: #93c5fd;
+  --sl-color-bg-nav: rgba(6, 13, 24, 0.82);
+  --sl-color-bg-sidebar: #060d18;
+  --sl-color-hairline: rgba(148, 163, 184, 0.16);
+  --sl-color-hairline-light: rgba(148, 163, 184, 0.16);
+  --sl-font-mono: 'JetBrains Mono Variable';
+  --sl-text-h1: 2rem;
+  --sl-text-h2: 1.5rem;
+  --sl-text-h3: 1.2rem;
+  --sl-content-width: 50rem;
+}
+
+:root:lang(en) {
+  --sl-font: 'Plus Jakarta Sans Variable', 'Vazirmatn Variable';
+}
+
+:root:lang(fa) {
+  --sl-font: 'Vazirmatn Variable', 'Plus Jakarta Sans Variable';
+  --sl-line-height-headings: 1.5;
+}
+
+header.header {
+  backdrop-filter: blur(12px);
+}
+
+.sl-markdown-content h2 {
+  margin-top: 2.5rem;
+}
+
+/* Commands and paths always read left to right, also inside Persian text */
+[dir='rtl'] .sl-markdown-content :not(pre) > code {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+[dir='rtl'] .expressive-code {
+  direction: ltr;
+  text-align: left;
+}
+
+/* Wide tables scroll on their own instead of squeezing their columns */
+.sl-markdown-content table {
+  display: block;
+  overflow-x: auto;
+  font-size: 0.875rem;
+}
+
+.sl-markdown-content :is(th, td) {
+  min-width: 8rem;
+}

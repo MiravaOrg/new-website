@@ -6,3 +6,4 @@ User-agent: *
 Allow: /
 
 Sitemap: https://miravaorg.ir/sitemap.xml
+Sitemap: https://miravaorg.ir/docs/sitemap-index.xml

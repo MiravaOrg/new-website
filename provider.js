@@ -2,6 +2,7 @@ const translations = {
   fa: {
     navHome: "خانه",
     navMirrors: "میرورها",
+    navDocs: "مستندات",
     navAbout: "درباره",
     navDonate: "حمایت",
     backToList: "← بازگشت به فهرست میرورها",
@@ -25,6 +26,7 @@ const translations = {
   en: {
     navHome: "Home",
     navMirrors: "Mirrors",
+    navDocs: "Docs",
     navAbout: "About",
     navDonate: "Support",
     backToList: "← Back to mirror list",

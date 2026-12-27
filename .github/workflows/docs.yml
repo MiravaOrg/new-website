@@ -1,0 +1,32 @@
+name: Build docs
+
+# Rebuilds the Astro docs to prove they still compile. The committed docs/
+# folder is what Paasta serves; this workflow does not push to main.
+on:
+  push:
+    branches: [main]
+    paths: ["docs-site/**"]
+  pull_request:
+    paths: ["docs-site/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-docs
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: docs-site/package-lock.json
+      - run: npm ci
+        working-directory: docs-site
+      - run: npm run build
+        working-directory: docs-site
